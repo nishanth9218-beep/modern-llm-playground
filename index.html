@@ -1,0 +1,2218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LLM Playground</title>
+  <style>
+    :root {
+      --bg-app: #121214;
+      --bg-panel: #161619;
+      --bg-surface: #1b1b1f;
+      --bg-input: #101013;
+      --bg-hover: #222227;
+      --bg-user-bubble: #2e170d;
+      --border-user-bubble: #64321c;
+      --border-subtle: #27272c;
+      --border-strong: #36363d;
+      --text-primary: #f4f4f5;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --accent: #f55036;
+      --accent-hover: #e14229;
+      --accent-soft: rgba(245, 80, 54, 0.14);
+      --accent-border: #9a3412;
+      --warn-text: #d9822b;
+      --green-bg: #0c2315;
+      --green-border: #164b2a;
+      --green-text: #22c55e;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Custom subtle dark scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2e2e34;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3f3f47;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Header */
+    .top-header {
+      height: 54px;
+      min-height: 54px;
+      background-color: var(--bg-panel);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+
+    .model-picker-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .model-select {
+      appearance: none;
+      -webkit-appearance: none;
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      padding: 5px 30px 5px 10px;
+      font-size: 12.5px;
+      font-weight: 500;
+      font-family: var(--font-sans);
+      min-width: 220px;
+      max-width: 300px;
+      cursor: pointer;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 9px center;
+      outline: none;
+    }
+
+    .model-select:focus {
+      border-color: var(--accent);
+    }
+
+    .models-loaded-text {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      padding-left: 2px;
+      line-height: 1.1;
+    }
+
+    .btn-secondary {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 500;
+      font-family: var(--font-sans);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .btn-secondary:hover {
+      background-color: var(--bg-hover);
+      border-color: #4a4a54;
+    }
+
+    .btn-secondary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background-color: var(--green-bg);
+      border: 1px solid var(--green-border);
+      color: var(--green-text);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      letter-spacing: 0.01em;
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: var(--green-text);
+      box-shadow: 0 0 6px rgba(34, 197, 94, 0.7);
+    }
+
+    /* Main 3-column workspace */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 270px minmax(0, 1fr) 310px;
+      min-height: 0;
+    }
+
+    /* Left Sidebar */
+    .left-sidebar {
+      background-color: var(--bg-panel);
+      border-right: 1px solid var(--border-subtle);
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .control-block {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .control-divider {
+      height: 1px;
+      background-color: var(--border-subtle);
+      margin: 2px 0;
+    }
+
+    .control-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .text-input {
+      width: 100%;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 8px 10px;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      outline: none;
+      transition: border-color 0.12s ease;
+    }
+
+    .text-input:focus {
+      border-color: var(--accent);
+    }
+
+    .text-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-primary);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checkbox-row input[type="checkbox"] {
+      accent-color: var(--text-primary);
+      width: 14px;
+      height: 14px;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .btn-small {
+      align-self: flex-start;
+      padding: 4px 10px;
+      font-size: 11.5px;
+      border-radius: 6px;
+    }
+
+    .helper-text {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      line-height: 1.4;
+      margin: 0;
+    }
+
+    .capability-note {
+      font-size: 11.5px;
+      color: var(--warn-text);
+      line-height: 1.35;
+      margin: 0;
+    }
+
+    .capability-note.supported {
+      color: var(--green-text);
+    }
+
+    /* Slider + Number input row */
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    input[type="range"].accent-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      height: 5px;
+      border-radius: 999px;
+      background: linear-gradient(to right, var(--accent) 0%, var(--accent) var(--pct, 35%), #3a3a42 var(--pct, 35%), #3a3a42 100%);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].accent-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid var(--accent);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+      cursor: pointer;
+    }
+
+    input[type="range"].accent-slider::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid var(--accent);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+      cursor: pointer;
+    }
+
+    .num-input {
+      width: 62px;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 5px 7px;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      text-align: left;
+      outline: none;
+    }
+
+    .num-input:focus {
+      border-color: var(--accent);
+    }
+
+    /* Toggle switch */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-row.disabled {
+      cursor: not-allowed;
+      opacity: 0.72;
+    }
+
+    .toggle-switch {
+      position: relative;
+      width: 34px;
+      height: 19px;
+      flex-shrink: 0;
+    }
+
+    .toggle-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+      position: absolute;
+    }
+
+    .toggle-track {
+      position: absolute;
+      inset: 0;
+      background-color: #2f2f37;
+      border-radius: 999px;
+      transition: background-color 0.15s ease;
+    }
+
+    .toggle-track::after {
+      content: "";
+      position: absolute;
+      width: 13px;
+      height: 13px;
+      left: 3px;
+      top: 3px;
+      border-radius: 50%;
+      background-color: #9ca3af;
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+
+    .toggle-switch input:checked + .toggle-track {
+      background-color: var(--accent);
+    }
+
+    .toggle-switch input:checked + .toggle-track::after {
+      transform: translateX(15px);
+      background-color: #ffffff;
+    }
+
+    /* Center Column */
+    .center-pane {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background-color: var(--bg-app);
+    }
+
+    .center-banner {
+      padding: 10px 20px 6px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .center-banner.error {
+      color: #f87171;
+    }
+
+    .center-banner.ready {
+      color: var(--text-muted);
+    }
+
+    .messages-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 24px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .empty-thread-hint {
+      margin: auto;
+      text-align: center;
+      max-width: 420px;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      line-height: 1.55;
+      padding: 20px;
+    }
+
+    .sample-chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .sample-chip {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: border-color 0.12s ease, color 0.12s ease;
+    }
+
+    .sample-chip:hover {
+      border-color: var(--accent);
+      color: var(--text-primary);
+    }
+
+    /* User message bubble (right aligned warm brown) */
+    .msg-row-user {
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .user-bubble {
+      background-color: var(--bg-user-bubble);
+      border: 1px solid var(--border-user-bubble);
+      color: #fde8dc;
+      border-radius: 10px;
+      padding: 13px 15px;
+      max-width: min(76%, 640px);
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Assistant message card (left aligned dark card) */
+    .msg-row-assistant {
+      display: flex;
+      justify-content: flex-start;
+    }
+
+    .assistant-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 12px 14px;
+      width: min(82%, 700px);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    details.request-details {
+      background-color: #131316;
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      overflow: hidden;
+    }
+
+    details.request-details summary {
+      padding: 8px 11px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    details.request-details summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.request-details summary::before {
+      content: "▶";
+      font-size: 9px;
+      color: var(--text-muted);
+      transition: transform 0.12s ease;
+      display: inline-block;
+    }
+
+    details.request-details[open] summary::before {
+      transform: rotate(90deg);
+    }
+
+    details.request-details pre {
+      margin: 0;
+      padding: 10px 12px;
+      border-top: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: #d4d4d8;
+      overflow-x: auto;
+      line-height: 1.45;
+      background-color: #0e0e11;
+    }
+
+    .assistant-meta {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    details.thinking-details {
+      background-color: #141418;
+      border: 1px solid #2b2b34;
+      border-radius: 7px;
+      font-size: 12px;
+    }
+
+    details.thinking-details summary {
+      padding: 6px 10px;
+      color: var(--warn-text);
+      cursor: pointer;
+      font-size: 11.5px;
+      font-weight: 500;
+    }
+
+    details.thinking-details pre {
+      margin: 0;
+      padding: 8px 10px;
+      border-top: 1px solid #26262e;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      max-height: 220px;
+      overflow-y: auto;
+    }
+
+    .assistant-content {
+      font-size: 13.5px;
+      color: var(--text-primary);
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .assistant-content.error-text {
+      color: #fca5a5;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .streaming-cursor {
+      display: inline-block;
+      width: 7px;
+      height: 14px;
+      background-color: var(--accent);
+      vertical-align: text-bottom;
+      margin-left: 2px;
+      animation: blink 0.9s infinite;
+    }
+
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+
+    .assistant-footer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-top: 2px;
+    }
+
+    .stop-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background-color: #141417;
+      color: var(--text-secondary);
+      font-size: 11px;
+    }
+
+    .copy-reply-btn {
+      background-color: var(--bg-hover);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      border-radius: 6px;
+      padding: 3px 9px;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .copy-reply-btn:hover {
+      background-color: #2c2c33;
+    }
+
+    /* Bottom Composer */
+    .composer-wrap {
+      border-top: 1px solid var(--border-subtle);
+      background-color: var(--bg-panel);
+      padding: 14px 20px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .prompt-textarea {
+      width: 100%;
+      min-height: 108px;
+      max-height: 280px;
+      resize: vertical;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      padding: 11px 13px;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.5;
+      outline: none;
+      transition: border-color 0.12s ease;
+    }
+
+    .prompt-textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .prompt-textarea::placeholder {
+      color: var(--text-muted);
+    }
+
+    .composer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .shortcut-hint {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .composer-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-submit {
+      background-color: var(--accent);
+      color: #ffffff;
+      border: none;
+      border-radius: 7px;
+      padding: 7px 16px;
+      font-size: 12.5px;
+      font-weight: 600;
+      font-family: var(--font-sans);
+      cursor: pointer;
+      transition: background-color 0.12s ease, opacity 0.12s ease;
+    }
+
+    .btn-submit:hover {
+      background-color: var(--accent-hover);
+    }
+
+    .btn-submit:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Right Sidebar */
+    .right-sidebar {
+      background-color: var(--bg-panel);
+      border-left: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .analysis-pane {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .section-eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      margin: 0;
+    }
+
+    .analysis-source-note {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 2px 0;
+    }
+
+    .shot-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background-color: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: #fb7155;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+
+    .shot-badge.zero {
+      background-color: rgba(113, 113, 122, 0.14);
+      border-color: #3f3f46;
+      color: var(--text-secondary);
+    }
+
+    .shot-badge.technique {
+      background-color: rgba(59, 130, 246, 0.13);
+      border-color: #1d4ed8;
+      color: #93c5fd;
+      font-size: 11px;
+    }
+
+    .rule-note {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      line-height: 1.4;
+      margin: 0 0 4px;
+    }
+
+    .rules-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .rule-item {
+      font-size: 11.5px;
+      line-height: 1.4;
+      color: var(--text-muted);
+    }
+
+    .rule-item.matched {
+      color: var(--text-primary);
+    }
+
+    .rule-mark {
+      display: inline-block;
+      width: 14px;
+      font-weight: 700;
+    }
+
+    .rule-item.matched .rule-mark {
+      color: var(--text-primary);
+    }
+
+    .rule-subnote {
+      padding-left: 14px;
+      color: var(--text-muted);
+      font-size: 11px;
+      margin-top: 2px;
+    }
+
+    /* Speed Pane */
+    .speed-pane {
+      border-top: 1px solid var(--border-subtle);
+      padding: 14px 16px 16px;
+      background-color: var(--bg-panel);
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .speed-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .speed-metric {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .speed-value {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+    }
+
+    .speed-label {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      line-height: 1.25;
+    }
+
+    /* View Code Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: min(760px, 100%);
+      max-height: 85vh;
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal-header {
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .modal-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .modal-tabs {
+      display: flex;
+      gap: 6px;
+      padding: 10px 16px 0;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .modal-tab {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-secondary);
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .modal-tab.active {
+      color: var(--text-primary);
+      border-bottom-color: var(--accent);
+    }
+
+    .modal-body {
+      padding: 14px 16px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .modal-code {
+      margin: 0;
+      padding: 14px;
+      background-color: #0d0d10;
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.5;
+      color: #e4e4e7;
+      overflow-x: auto;
+    }
+
+    .modal-footer {
+      padding: 11px 16px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    @media (max-width: 1024px) {
+      .app-shell {
+        height: auto;
+        min-height: 100vh;
+        overflow: visible;
+      }
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+      .left-sidebar, .right-sidebar {
+        border-right: none;
+        border-left: none;
+        border-bottom: 1px solid var(--border-subtle);
+      }
+      .center-pane {
+        min-height: 500px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-header">
+      <div class="header-left">
+        <div class="brand-title">LLM Playground</div>
+        <div class="model-picker-wrap">
+          <select id="modelSelect" class="model-select" aria-label="Select model"></select>
+          <div id="modelsLoadedText" class="models-loaded-text">5 models loaded</div>
+        </div>
+        <button id="viewCodeBtn" type="button" class="btn-secondary">View code</button>
+      </div>
+      <div class="live-pill">
+        <span class="live-dot"></span>
+        <span>LIVE — real API calls</span>
+      </div>
+    </header>
+
+    <!-- 3-Column Workspace -->
+    <div class="workspace">
+      <!-- Left Sidebar: Controls -->
+      <aside class="left-sidebar">
+        <div class="control-block">
+          <label class="control-label" for="apiKeyInput">Groq API key</label>
+          <input id="apiKeyInput" type="password" class="text-input" placeholder="gsk_..." autocomplete="off" spellcheck="false" />
+          <label class="checkbox-row">
+            <input id="rememberKeyCheckbox" type="checkbox" checked />
+            <span>Remember key in this tab</span>
+          </label>
+          <button id="clearKeyBtn" type="button" class="btn-secondary btn-small">Clear key</button>
+          <p class="helper-text">Your key stays in this browser and is sent nowhere except Groq.</p>
+        </div>
+
+        <div class="control-divider"></div>
+
+        <div class="control-block">
+          <label class="control-label" for="tempNumber">Temperature</label>
+          <div class="slider-row">
+            <input id="tempSlider" type="range" class="accent-slider" min="0" max="2" step="0.1" value="0.7" />
+            <input id="tempNumber" type="number" class="num-input" min="0" max="2" step="0.1" value="0.7" />
+          </div>
+        </div>
+
+        <div class="control-block">
+          <label class="control-label" for="maxTokensNumber">Max tokens</label>
+          <div class="slider-row">
+            <input id="maxTokensSlider" type="range" class="accent-slider" min="1" max="4096" step="1" value="300" />
+            <input id="maxTokensNumber" type="number" class="num-input" min="1" max="32768" step="1" value="300" />
+          </div>
+          <p class="helper-text">
+            Free-tier accounts are capped on tokens per minute, so keep this small while exploring. On reasoning models this budget INCLUDES the thinking tokens — set it too low and you get thinking but no answer.
+          </p>
+        </div>
+
+        <div class="control-divider"></div>
+
+        <div class="control-block">
+          <label class="control-label" for="stopSeqInput">Stop sequences</label>
+          <input id="stopSeqInput" type="text" class="text-input" placeholder="e.g. Input:, ###" />
+          <p class="helper-text">Comma separated, at most 4. Only sent when not empty.</p>
+        </div>
+
+        <div class="control-block">
+          <label id="webSearchRow" class="toggle-row">
+            <span class="toggle-switch">
+              <input id="webSearchToggle" type="checkbox" />
+              <span class="toggle-track"></span>
+            </span>
+            <span class="control-label">Web search</span>
+          </label>
+          <p id="webSearchNote" class="capability-note">This model has no web search (GPT-OSS models only).</p>
+          <p class="helper-text">Costs extra input tokens and extra seconds before the model writes a single word.</p>
+        </div>
+
+        <div class="control-block">
+          <label id="reasoningRow" class="toggle-row">
+            <span class="toggle-switch">
+              <input id="reasoningToggle" type="checkbox" />
+              <span class="toggle-track"></span>
+            </span>
+            <span class="control-label">Reasoning</span>
+          </label>
+          <p id="reasoningNote" class="capability-note">This model has no reasoning mode.</p>
+          <p class="helper-text">Reasoning models spend tokens thinking before they answer — you pay for tokens you never see, and they count against your Max tokens budget.</p>
+        </div>
+      </aside>
+
+      <!-- Center Pane: Conversation + Composer -->
+      <main class="center-pane">
+        <div id="centerBanner" class="center-banner">Paste your Groq API key in the left column first.</div>
+
+        <div id="messagesScroll" class="messages-scroll">
+          <div id="emptyState" class="empty-thread-hint">
+            <div>Enter a prompt below and press <strong>Submit</strong> (or <strong>Cmd/Ctrl+Enter</strong>) to call the Groq API directly from your browser.</div>
+            <div class="sample-chips">
+              <button type="button" class="sample-chip" data-sample="fewshot">Try few-shot sentiment prompt</button>
+              <button type="button" class="sample-chip" data-sample="cot">Try Chain-of-Thought prompt</button>
+              <button type="button" class="sample-chip" data-sample="role">Try role + format prompt</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="composer-wrap">
+          <textarea id="promptInput" class="prompt-textarea" placeholder="Type or paste a prompt here..."></textarea>
+          <div class="composer-bar">
+            <span class="shortcut-hint">Ctrl+Enter (Windows/Linux) or Cmd+Enter (Mac) to submit · Esc to stop</span>
+            <div class="composer-actions">
+              <button id="stopBtn" type="button" class="btn-secondary" style="display: none;">Stop</button>
+              <button id="submitBtn" type="button" class="btn-submit">Submit</button>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- Right Sidebar: Prompt Analysis + Speed -->
+      <aside class="right-sidebar">
+        <section class="analysis-pane">
+          <h2 class="section-eyebrow">PROMPT ANALYSIS</h2>
+          <p id="analysisSourceNote" class="analysis-source-note">Type a prompt to analyze its structure.</p>
+
+          <div id="analysisBadges" class="badge-row">
+            <span class="shot-badge zero">ZERO-SHOT</span>
+          </div>
+
+          <p class="rule-note">Example count = the largest count from any single rule (rules overlap, so they are never added up).</p>
+
+          <ul id="rulesList" class="rules-list"></ul>
+        </section>
+
+        <section class="speed-pane">
+          <h2 class="section-eyebrow">SPEED (LAST REPLY)</h2>
+          <div class="speed-grid">
+            <div class="speed-metric">
+              <div id="metricTtft" class="speed-value">—</div>
+              <div class="speed-label">ms to first answer token</div>
+            </div>
+            <div class="speed-metric">
+              <div id="metricTotalSec" class="speed-value">—</div>
+              <div class="speed-label">seconds total</div>
+            </div>
+            <div class="speed-metric">
+              <div id="metricTps" class="speed-value">—</div>
+              <div class="speed-label">tokens / second</div>
+            </div>
+          </div>
+          <p class="helper-text">Web search and thinking both delay the first answer token because work happens before the answer starts streaming.</p>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <!-- View Code Modal -->
+  <div id="codeModalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="codeModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="codeModalTitle" class="modal-title">API Request Code</h3>
+        <button id="closeModalBtn" type="button" class="btn-secondary btn-small">Close</button>
+      </div>
+      <div class="modal-tabs">
+        <button type="button" class="modal-tab active" data-code-lang="js">JavaScript (fetch)</button>
+        <button type="button" class="modal-tab" data-code-lang="python">Python (groq)</button>
+        <button type="button" class="modal-tab" data-code-lang="curl">cURL</button>
+      </div>
+      <div class="modal-body">
+        <pre id="modalCodeBlock" class="modal-code"></pre>
+      </div>
+      <div class="modal-footer">
+        <button id="copyCodeBtn" type="button" class="btn-submit">Copy code</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
+    const GROQ_MODELS_URL = "https://api.groq.com/openai/v1/models";
+    const STORAGE_KEY = "groq_playground_api_key";
+
+    const DEFAULT_MODELS = [
+      "allam-2-7b",
+      "llama-3.1-8b-instant",
+      "llama-3.3-70b-versatile",
+      "openai/gpt-oss-120b",
+      "qwen/qwen3-32b"
+    ];
+
+    const SAMPLE_PROMPTS = {
+      fewshot:
+`Classify the sentiment of each review.
+
+Input: The battery lasts all day, love it.
+Output: positive
+
+Input: Screen cracked after one week.
+Output: negative
+
+Input: The camera is decent for the price.
+Output:`,
+      cot:
+`You are a careful math tutor. Solve this step by step and show your reasoning before giving the final answer.
+
+Question: A bookstore has 48 books on 3 shelves. It moves half of the books from the first shelf to the third shelf, and sells 6 books from the second shelf. How many books remain in total?`,
+      role:
+`You are a senior backend engineer.
+Summarize the pros and cons of server-side caching in a 3-bullet markdown list.
+Do not include code blocks or introductory fluff.`
+    };
+
+    // DOM Elements
+    const modelSelect = document.getElementById("modelSelect");
+    const modelsLoadedText = document.getElementById("modelsLoadedText");
+    const viewCodeBtn = document.getElementById("viewCodeBtn");
+
+    const apiKeyInput = document.getElementById("apiKeyInput");
+    const rememberKeyCheckbox = document.getElementById("rememberKeyCheckbox");
+    const clearKeyBtn = document.getElementById("clearKeyBtn");
+
+    const tempSlider = document.getElementById("tempSlider");
+    const tempNumber = document.getElementById("tempNumber");
+    const maxTokensSlider = document.getElementById("maxTokensSlider");
+    const maxTokensNumber = document.getElementById("maxTokensNumber");
+    const stopSeqInput = document.getElementById("stopSeqInput");
+
+    const webSearchRow = document.getElementById("webSearchRow");
+    const webSearchToggle = document.getElementById("webSearchToggle");
+    const webSearchNote = document.getElementById("webSearchNote");
+
+    const reasoningRow = document.getElementById("reasoningRow");
+    const reasoningToggle = document.getElementById("reasoningToggle");
+    const reasoningNote = document.getElementById("reasoningNote");
+
+    const centerBanner = document.getElementById("centerBanner");
+    const messagesScroll = document.getElementById("messagesScroll");
+    const emptyState = document.getElementById("emptyState");
+    const promptInput = document.getElementById("promptInput");
+    const submitBtn = document.getElementById("submitBtn");
+    const stopBtn = document.getElementById("stopBtn");
+
+    const analysisSourceNote = document.getElementById("analysisSourceNote");
+    const analysisBadges = document.getElementById("analysisBadges");
+    const rulesList = document.getElementById("rulesList");
+
+    const metricTtft = document.getElementById("metricTtft");
+    const metricTotalSec = document.getElementById("metricTotalSec");
+    const metricTps = document.getElementById("metricTps");
+
+    const codeModalBackdrop = document.getElementById("codeModalBackdrop");
+    const closeModalBtn = document.getElementById("closeModalBtn");
+    const modalCodeBlock = document.getElementById("modalCodeBlock");
+    const copyCodeBtn = document.getElementById("copyCodeBtn");
+
+    // State
+    let lastSentPrompt = "";
+    let activeAbortController = null;
+    let isStreaming = false;
+    let currentCodeLang = "js";
+    let fetchModelsTimeout = null;
+
+    // Helpers
+    function escapeHtml(text) {
+      return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function updateSliderFill(slider) {
+      const min = Number(slider.min);
+      const max = Number(slider.max);
+      const val = Number(slider.value);
+      const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+      slider.style.setProperty("--pct", pct.toFixed(1) + "%");
+    }
+
+    function bindSliderAndNumber(slider, numInput, min, max) {
+      updateSliderFill(slider);
+
+      slider.addEventListener("input", () => {
+        numInput.value = slider.value;
+        updateSliderFill(slider);
+      });
+
+      numInput.addEventListener("input", () => {
+        let v = parseFloat(numInput.value);
+        if (Number.isNaN(v)) return;
+        v = Math.max(min, Math.min(max, v));
+        slider.value = String(Math.min(Number(slider.max), v));
+        updateSliderFill(slider);
+      });
+
+      numInput.addEventListener("blur", () => {
+        let v = parseFloat(numInput.value);
+        if (Number.isNaN(v)) v = Number(slider.value);
+        v = Math.max(min, Math.min(max, v));
+        numInput.value = String(v);
+        slider.value = String(Math.min(Number(slider.max), v));
+        updateSliderFill(slider);
+      });
+    }
+
+    // Model capabilities
+    function isGptOssModel(modelId) {
+      return modelId.toLowerCase().includes("gpt-oss");
+    }
+
+    function isReasoningModel(modelId) {
+      const id = modelId.toLowerCase();
+      return id.includes("qwen3") || id.includes("gpt-oss") || id.includes("deepseek-r1") || id.includes("reasoning");
+    }
+
+    function updateModelCapabilities() {
+      const modelId = modelSelect.value || "";
+
+      // Web search
+      if (isGptOssModel(modelId)) {
+        webSearchToggle.disabled = false;
+        webSearchRow.classList.remove("disabled");
+        webSearchNote.textContent = "Supported on this GPT-OSS model (uses browser_search tool).";
+        webSearchNote.classList.add("supported");
+      } else {
+        webSearchToggle.checked = false;
+        webSearchToggle.disabled = true;
+        webSearchRow.classList.add("disabled");
+        webSearchNote.textContent = "This model has no web search (GPT-OSS models only).";
+        webSearchNote.classList.remove("supported");
+      }
+
+      // Reasoning
+      if (isReasoningModel(modelId)) {
+        reasoningToggle.disabled = false;
+        reasoningRow.classList.remove("disabled");
+        reasoningNote.textContent = "Supported on this reasoning model.";
+        reasoningNote.classList.add("supported");
+      } else {
+        reasoningToggle.checked = false;
+        reasoningToggle.disabled = true;
+        reasoningRow.classList.add("disabled");
+        reasoningNote.textContent = "This model has no reasoning mode.";
+        reasoningNote.classList.remove("supported");
+      }
+    }
+
+    function populateModelDropdown(models, preserveSelection) {
+      const prev = preserveSelection ? modelSelect.value : "";
+      modelSelect.innerHTML = "";
+      models.forEach((id) => {
+        const opt = document.createElement("option");
+        opt.value = id;
+        opt.textContent = id;
+        modelSelect.appendChild(opt);
+      });
+
+      if (prev && models.includes(prev)) {
+        modelSelect.value = prev;
+      } else if (models.includes("allam-2-7b")) {
+        modelSelect.value = "allam-2-7b";
+      } else if (models.length > 0) {
+        modelSelect.value = models[0];
+      }
+
+      modelsLoadedText.textContent = models.length + " models loaded";
+      updateModelCapabilities();
+    }
+
+    async function fetchGroqModels(apiKey) {
+      const trimmed = apiKey.trim();
+      if (!trimmed) {
+        populateModelDropdown(DEFAULT_MODELS, true);
+        return;
+      }
+
+      try {
+        const res = await fetch(GROQ_MODELS_URL, {
+          headers: { Authorization: "Bearer " + trimmed }
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!Array.isArray(data.data)) return;
+
+        const chatModels = data.data
+          .map((m) => m.id)
+          .filter((id) => {
+            const low = id.toLowerCase();
+            return !low.includes("whisper") && !low.includes("tts") && !low.includes("playai") && !low.includes("prompt-guard");
+          })
+          .sort();
+
+        if (chatModels.length > 0) {
+          populateModelDropdown(chatModels, true);
+        }
+      } catch (_) {
+        // Keep current list on network error
+      }
+    }
+
+    // Banner status
+    function updateBannerStatus(customText, isError) {
+      if (customText) {
+        centerBanner.textContent = customText;
+        centerBanner.className = isError ? "center-banner error" : "center-banner ready";
+        return;
+      }
+      if (!apiKeyInput.value.trim()) {
+        centerBanner.textContent = "Paste your Groq API key in the left column first.";
+        centerBanner.className = "center-banner";
+      } else {
+        centerBanner.textContent = "API key loaded in this browser tab — ready for live Groq calls.";
+        centerBanner.className = "center-banner ready";
+      }
+    }
+
+    // API Key Persistence
+    function syncApiKeyStorage() {
+      const key = apiKeyInput.value;
+      if (rememberKeyCheckbox.checked && key.trim()) {
+        sessionStorage.setItem(STORAGE_KEY, key);
+      } else {
+        sessionStorage.removeItem(STORAGE_KEY);
+      }
+    }
+
+    // Stop sequences parser
+    function parseStopSequences() {
+      const raw = stopSeqInput.value.trim();
+      if (!raw) return [];
+      return raw
+        .split(",")
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0)
+        .slice(0, 4);
+    }
+
+    // Build Groq request body
+    function buildRequestBody(promptText) {
+      const modelId = modelSelect.value || "allam-2-7b";
+      const temperature = parseFloat(tempNumber.value);
+      const maxTokens = parseInt(maxTokensNumber.value, 10);
+      const stopSeqs = parseStopSequences();
+
+      const body = {
+        model: modelId,
+        messages: [{ role: "user", content: promptText }],
+        temperature: Number.isNaN(temperature) ? 0.7 : temperature,
+        max_completion_tokens: Number.isNaN(maxTokens) ? 300 : maxTokens,
+        stream: true
+      };
+
+      if (stopSeqs.length > 0) {
+        body.stop = stopSeqs;
+      }
+
+      if (isGptOssModel(modelId) && webSearchToggle.checked) {
+        body.tools = [{ type: "browser_search" }];
+      }
+
+      if (isReasoningModel(modelId)) {
+        if (modelId.toLowerCase().includes("qwen3")) {
+          body.reasoning_effort = reasoningToggle.checked ? "default" : "none";
+          if (reasoningToggle.checked) {
+            body.reasoning_format = "parsed";
+          }
+        } else if (isGptOssModel(modelId)) {
+          body.reasoning_effort = reasoningToggle.checked ? "medium" : "low";
+        }
+      }
+
+      return body;
+    }
+
+    // Prompt Analysis Engine (10 rules matching the UI)
+    function formatSampleList(items) {
+      return items
+        .slice(0, 4)
+        .map((s) => '"' + (s.length > 34 ? s.slice(0, 34) + "..." : s) + '"')
+        .join(", ") + (items.length > 4 ? ", ..." : "");
+    }
+
+    function analyzePromptText(text) {
+      const trimmed = text.trim();
+      if (!trimmed) {
+        return {
+          empty: true,
+          maxExamples: 0,
+          rules: [
+            { matched: false, label: "Input: / Output: pairs with an answer: none found" },
+            { matched: false, label: "Q: / A: pairs with an answer: none found" },
+            { matched: false, label: 'Labelled pairs "Input:" / "Output:" with an answer: none found' },
+            { matched: false, label: "Lines with text on both sides of -> or =>: none found" },
+            { matched: false, label: 'Quoted pairs like "x" -> "y": none found' },
+            { matched: false, label: "Blocks separated by ### or ---: none found" },
+            { matched: false, label: "Chain-of-Thought: not detected" },
+            { matched: false, label: "Role prompting: not detected" },
+            { matched: false, label: "Negative constraint: not detected" },
+            { matched: false, label: "Format constraint: not detected" }
+          ],
+          techniques: []
+        };
+      }
+
+      // Rule 1: Input: / Output: pairs with an answer
+      const ioMatches = [];
+      let ioEmptyCount = 0;
+      const ioRegex = /(?:^|\n)\s*Input\s*:\s*[^\n]+(?:\n+[ \t]*Output\s*:[ \t]*([^\n]*))/gi;
+      let m;
+      while ((m = ioRegex.exec(text)) !== null) {
+        const outVal = (m[1] || "").trim();
+        if (outVal.length > 0) {
+          ioMatches.push("Output: " + outVal);
+        } else {
+          ioEmptyCount++;
+        }
+      }
+
+      // Rule 2: Q: / A: pairs with an answer
+      const qaMatches = [];
+      let qaEmptyCount = 0;
+      const qaRegex = /(?:^|\n)\s*Q(?:uestion)?\s*:\s*[^\n]+(?:\n+[ \t]*A(?:nswer)?\s*:[ \t]*([^\n]*))/gi;
+      while ((m = qaRegex.exec(text)) !== null) {
+        const aVal = (m[1] || "").trim();
+        if (aVal.length > 0) {
+          qaMatches.push("A: " + aVal);
+        } else {
+          qaEmptyCount++;
+        }
+      }
+
+      // Rule 3: General labelled pairs (Input/Output, Prompt/Response, Text/Label, Review/Sentiment, etc.)
+      const labelledMatches = [];
+      let labelledEmptyCount = 0;
+      const pairRegex = /(?:^|\n)\s*(Input|Question|Text|Review|Sentence|Example|User|Prompt|Context)\s*:\s*[^\n]+(?:\n+[ \t]*(Output|Answer|Label|Sentiment|Category|Class|Assistant|Response|Result)\s*:[ \t]*([^\n]*))/gi;
+      let labelPairName = '"Input:" / "Output:"';
+      while ((m = pairRegex.exec(text)) !== null) {
+        labelPairName = '"' + m[1] + ':" / "' + m[2] + ':"';
+        const val = (m[3] || "").trim();
+        if (val.length > 0) {
+          labelledMatches.push(m[2] + ": " + val);
+        } else {
+          labelledEmptyCount++;
+        }
+      }
+
+      // Rule 4: Lines with text on both sides of -> or =>
+      const arrowMatches = [];
+      const lines = text.split(/\r?\n/);
+      for (const line of lines) {
+        const arrowM = line.match(/^\s*(.+?)\s*(?:->|=>)\s*(.+?)\s*$/);
+        if (arrowM && arrowM[1].trim() && arrowM[2].trim()) {
+          arrowMatches.push(arrowM[1].trim() + " -> " + arrowM[2].trim());
+        }
+      }
+
+      // Rule 5: Quoted pairs like "x" -> "y"
+      const quotedMatches = [];
+      const quotedRegex = /["']([^"'\n]+)["']\s*(?:->|=>|:)\s*["']([^"'\n]+)["']/g;
+      while ((m = quotedRegex.exec(text)) !== null) {
+        quotedMatches.push('"' + m[1] + '" -> "' + m[2] + '"');
+      }
+
+      // Rule 6: Blocks separated by ### or ---
+      let blockExamples = 0;
+      if (/(?:^|\n)\s*(?:#{3,}|-{3,})\s*(?:\n|$)/.test(text)) {
+        const blocks = text
+          .split(/\n\s*(?:#{3,}|-{3,})\s*\n/)
+          .map((b) => b.trim())
+          .filter(Boolean);
+        if (blocks.length >= 2) {
+          // If last block ends with ":" or looks incomplete, ignore it as the query
+          const lastBlock = blocks[blocks.length - 1];
+          blockExamples = /:\s*$/.test(lastBlock) ? blocks.length - 1 : blocks.length;
+        }
+      }
+
+      // Rule 7: Chain-of-Thought
+      const cotMatch = text.match(/\b(step[- ]by[- ]step|chain[- ]of[- ]thought|think through|explain your reasoning|show your (?:work|reasoning)|let'?s think|reason step)\b/i);
+
+      // Rule 8: Role prompting
+      const roleMatch = text.match(/\b(you are (?:a|an|the)\s+[^.,\n]+|act as (?:a|an|the)?\s*[^.,\n]+|pretend (?:you are|to be)\s+[^.,\n]+|as (?:a|an)\s+(?:expert|senior|specialist|teacher|tutor|engineer|analyst|assistant)[^.,\n]*)\b/i);
+
+      // Rule 9: Negative constraint
+      const negMatch = text.match(/\b(do not|don't|never|avoid|without|must not|cannot|exclude|no explanation|nothing else|only return)\b/i);
+
+      // Rule 10: Format constraint
+      const fmtMatch = text.match(/\b(json|markdown|bullet(?:\s+point)?s?|numbered list|csv|xml|yaml|html|table|one word|single word|only output|respond (?:only )?(?:with|in)|format:|schema)\b/i);
+
+      const maxExamples = Math.max(
+        ioMatches.length,
+        qaMatches.length,
+        labelledMatches.length,
+        arrowMatches.length,
+        quotedMatches.length,
+        blockExamples
+      );
+
+      const rules = [
+        ioMatches.length > 0
+          ? {
+              matched: true,
+              label: "Input: / Output: pairs with an answer: " + ioMatches.length + " — " + formatSampleList(ioMatches),
+              subnote: ioEmptyCount > 0 ? ioEmptyCount + " empty Output: ignored — that is the question, not an example." : ""
+            }
+          : {
+              matched: false,
+              label: "Input: / Output: pairs with an answer: none found"
+            },
+        qaMatches.length > 0
+          ? {
+              matched: true,
+              label: "Q: / A: pairs with an answer: " + qaMatches.length + " — " + formatSampleList(qaMatches),
+              subnote: qaEmptyCount > 0 ? qaEmptyCount + " empty A: ignored — that is the question." : ""
+            }
+          : {
+              matched: false,
+              label: "Q: / A: pairs with an answer: none found"
+            },
+        labelledMatches.length > 0
+          ? {
+              matched: true,
+              label: "Labelled pairs " + labelPairName + " with an answer: " + labelledMatches.length + " — " + formatSampleList(labelledMatches),
+              subnote: labelledEmptyCount > 0 ? labelledEmptyCount + " empty answer ignored — that is the question." : ""
+            }
+          : {
+              matched: false,
+              label: 'Labelled pairs "Input:" / "Output:" with an answer: none found'
+            },
+        arrowMatches.length > 0
+          ? {
+              matched: true,
+              label: "Lines with text on both sides of -> or =>: " + arrowMatches.length + " — " + formatSampleList(arrowMatches)
+            }
+          : {
+              matched: false,
+              label: "Lines with text on both sides of -> or =>: none found"
+            },
+        quotedMatches.length > 0
+          ? {
+              matched: true,
+              label: 'Quoted pairs like "x" -> "y": ' + quotedMatches.length + " — " + formatSampleList(quotedMatches)
+            }
+          : {
+              matched: false,
+              label: 'Quoted pairs like "x" -> "y": none found'
+            },
+        blockExamples > 0
+          ? {
+              matched: true,
+              label: "Blocks separated by ### or ---: " + blockExamples + " example blocks"
+            }
+          : {
+              matched: false,
+              label: "Blocks separated by ### or ---: none found"
+            },
+        cotMatch
+          ? { matched: true, label: 'Chain-of-Thought: detected ("' + cotMatch[0] + '")' }
+          : { matched: false, label: "Chain-of-Thought: not detected" },
+        roleMatch
+          ? { matched: true, label: 'Role prompting: detected ("' + roleMatch[0].trim() + '")' }
+          : { matched: false, label: "Role prompting: not detected" },
+        negMatch
+          ? { matched: true, label: 'Negative constraint: detected ("' + negMatch[0] + '")' }
+          : { matched: false, label: "Negative constraint: not detected" },
+        fmtMatch
+          ? { matched: true, label: 'Format constraint: detected ("' + fmtMatch[0] + '")' }
+          : { matched: false, label: "Format constraint: not detected" }
+      ];
+
+      const techniques = [];
+      if (cotMatch) techniques.push("CHAIN-OF-THOUGHT");
+      if (roleMatch) techniques.push("ROLE");
+      if (negMatch) techniques.push("NEGATIVE CONSTRAINT");
+      if (fmtMatch) techniques.push("FORMAT CONSTRAINT");
+
+      return {
+        empty: false,
+        maxExamples,
+        rules,
+        techniques
+      };
+    }
+
+    function renderPromptAnalysis() {
+      const boxText = promptInput.value;
+      let targetText = boxText;
+
+      if (!boxText.trim() && lastSentPrompt.trim()) {
+        targetText = lastSentPrompt;
+        analysisSourceNote.textContent = "Prompt box is empty — showing the prompt you last sent.";
+      } else if (boxText.trim()) {
+        analysisSourceNote.textContent = "Live analysis of the prompt box.";
+      } else {
+        analysisSourceNote.textContent = "Type a prompt to analyze its structure.";
+      }
+
+      const analysis = analyzePromptText(targetText);
+
+      // Badges
+      let badgesHtml = "";
+      if (analysis.maxExamples > 0) {
+        badgesHtml += '<span class="shot-badge">FEW-SHOT (' + analysis.maxExamples + ")</span>";
+      } else {
+        badgesHtml += '<span class="shot-badge zero">ZERO-SHOT</span>';
+      }
+      for (const tech of analysis.techniques) {
+        badgesHtml += '<span class="shot-badge technique">' + escapeHtml(tech) + "</span>";
+      }
+      analysisBadges.innerHTML = badgesHtml;
+
+      // Rules checklist
+      rulesList.innerHTML = analysis.rules
+        .map((r) => {
+          const mark = r.matched ? "✓" : "×";
+          const cls = r.matched ? "rule-item matched" : "rule-item";
+          const sub = r.subnote ? '<div class="rule-subnote">' + escapeHtml(r.subnote) + "</div>" : "";
+          return '<li class="' + cls + '"><span class="rule-mark">' + mark + "</span>" + escapeHtml(r.label) + sub + "</li>";
+        })
+        .join("");
+    }
+
+    // Conversation Rendering
+    function appendUserBubble(promptText) {
+      if (emptyState && emptyState.parentElement) {
+        emptyState.remove();
+      }
+      const row = document.createElement("div");
+      row.className = "msg-row-user";
+
+      const bubble = document.createElement("div");
+      bubble.className = "user-bubble";
+      bubble.textContent = promptText;
+
+      row.appendChild(bubble);
+      messagesScroll.appendChild(row);
+      messagesScroll.scrollTop = messagesScroll.scrollHeight;
+    }
+
+    function formatStopReason(reason) {
+      if (!reason) return "stopped: unknown";
+      if (reason === "stop") return "stopped: end of sequence";
+      if (reason === "length") return "stopped: max tokens";
+      if (reason === "cancelled") return "stopped: cancelled";
+      if (reason === "error") return "stopped: error";
+      return "stopped: " + reason;
+    }
+
+    function createAssistantCard(requestBody) {
+      const row = document.createElement("div");
+      row.className = "msg-row-assistant";
+
+      const card = document.createElement("div");
+      card.className = "assistant-card";
+
+      // Request JSON details
+      const details = document.createElement("details");
+      details.className = "request-details";
+      const summary = document.createElement("summary");
+      summary.textContent = "Request sent — the exact JSON body POSTed (your key travels in a header, not here)";
+      const pre = document.createElement("pre");
+      pre.textContent = JSON.stringify(requestBody, null, 2);
+      details.appendChild(summary);
+      details.appendChild(pre);
+
+      // Meta line
+      const meta = document.createElement("div");
+      meta.className = "assistant-meta";
+      meta.textContent =
+        requestBody.model +
+        " · temperature " + requestBody.temperature +
+        " · max tokens " + requestBody.max_completion_tokens;
+
+      // Optional thinking block (hidden until reasoning arrives)
+      const thinkingDetails = document.createElement("details");
+      thinkingDetails.className = "thinking-details";
+      thinkingDetails.style.display = "none";
+      const thinkingSummary = document.createElement("summary");
+      thinkingSummary.textContent = "Thinking process";
+      const thinkingPre = document.createElement("pre");
+      thinkingDetails.appendChild(thinkingSummary);
+      thinkingDetails.appendChild(thinkingPre);
+
+      // Answer text
+      const contentDiv = document.createElement("div");
+      contentDiv.className = "assistant-content";
+      const cursorSpan = document.createElement("span");
+      cursorSpan.className = "streaming-cursor";
+      contentDiv.appendChild(cursorSpan);
+
+      // Footer
+      const footer = document.createElement("div");
+      footer.className = "assistant-footer";
+      footer.style.display = "none";
+
+      const stopPill = document.createElement("span");
+      stopPill.className = "stop-pill";
+
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.className = "copy-reply-btn";
+      copyBtn.textContent = "Copy";
+
+      footer.appendChild(stopPill);
+      footer.appendChild(copyBtn);
+
+      card.appendChild(details);
+      card.appendChild(meta);
+      card.appendChild(thinkingDetails);
+      card.appendChild(contentDiv);
+      card.appendChild(footer);
+      row.appendChild(card);
+      messagesScroll.appendChild(row);
+      messagesScroll.scrollTop = messagesScroll.scrollHeight;
+
+      let answerText = "";
+      let reasoningText = "";
+
+      copyBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(answerText);
+          copyBtn.textContent = "Copied!";
+          setTimeout(() => {
+            copyBtn.textContent = "Copy";
+          }, 1400);
+        } catch (_) {}
+      });
+
+      return {
+        appendAnswer(chunk) {
+          answerText += chunk;
+          contentDiv.textContent = answerText;
+          contentDiv.appendChild(cursorSpan);
+          messagesScroll.scrollTop = messagesScroll.scrollHeight;
+        },
+        appendReasoning(chunk) {
+          reasoningText += chunk;
+          thinkingDetails.style.display = "block";
+          thinkingPre.textContent = reasoningText;
+        },
+        finish(finishReason, isError) {
+          cursorSpan.remove();
+          if (isError) {
+            contentDiv.classList.add("error-text");
+          }
+          if (!answerText && !isError) {
+            contentDiv.textContent = reasoningText
+              ? "(Model spent all tokens thinking and produced no final answer — try increasing Max tokens.)"
+              : "(empty response)";
+          } else {
+            contentDiv.textContent = answerText;
+          }
+          stopPill.textContent = formatStopReason(finishReason);
+          footer.style.display = "flex";
+          messagesScroll.scrollTop = messagesScroll.scrollHeight;
+        },
+        setError(msg) {
+          answerText = msg;
+          this.finish("error", true);
+        },
+        getAnswerLength() {
+          return answerText.length;
+        }
+      };
+    }
+
+    // Stream Groq Chat Completion
+    async function handleSubmit() {
+      if (isStreaming) return;
+
+      const apiKey = apiKeyInput.value.trim();
+      if (!apiKey) {
+        updateBannerStatus("Paste your Groq API key in the left column first.", true);
+        apiKeyInput.focus();
+        return;
+      }
+
+      const promptText = promptInput.value;
+      if (!promptText.trim()) {
+        promptInput.focus();
+        return;
+      }
+
+      updateBannerStatus("", false);
+      lastSentPrompt = promptText;
+      promptInput.value = "";
+      renderPromptAnalysis();
+
+      const requestBody = buildRequestBody(promptText);
+      appendUserBubble(promptText);
+      const assistantUI = createAssistantCard(requestBody);
+
+      isStreaming = true;
+      submitBtn.disabled = true;
+      stopBtn.style.display = "inline-block";
+      activeAbortController = new AbortController();
+
+      const tStart = performance.now();
+      let tFirstAnswerToken = null;
+      let finishReason = null;
+      let completionTokens = null;
+      let chunkCount = 0;
+
+      // Track <think>...</think> tags if model embeds them in content
+      let insideThinkTag = false;
+      let tagBuffer = "";
+
+      function routeDeltaContent(deltaStr) {
+        tagBuffer += deltaStr;
+        while (tagBuffer.length > 0) {
+          if (!insideThinkTag) {
+            const openIdx = tagBuffer.indexOf("<think>");
+            if (openIdx !== -1) {
+              const before = tagBuffer.slice(0, openIdx);
+              if (before) {
+                if (tFirstAnswerToken === null) tFirstAnswerToken = performance.now();
+                assistantUI.appendAnswer(before);
+              }
+              insideThinkTag = true;
+              tagBuffer = tagBuffer.slice(openIdx + 7);
+            } else {
+              // Hold back partial "<think" prefix at end of chunk
+              const partialIdx = tagBuffer.lastIndexOf("<");
+              if (partialIdx !== -1 && "<think>".startsWith(tagBuffer.slice(partialIdx))) {
+                const safe = tagBuffer.slice(0, partialIdx);
+                if (safe) {
+                  if (tFirstAnswerToken === null) tFirstAnswerToken = performance.now();
+                  assistantUI.appendAnswer(safe);
+                }
+                tagBuffer = tagBuffer.slice(partialIdx);
+                break;
+              } else {
+                if (tFirstAnswerToken === null) tFirstAnswerToken = performance.now();
+                assistantUI.appendAnswer(tagBuffer);
+                tagBuffer = "";
+              }
+            }
+          } else {
+            const closeIdx = tagBuffer.indexOf("</think>");
+            if (closeIdx !== -1) {
+              const thinkPart = tagBuffer.slice(0, closeIdx);
+              if (thinkPart) assistantUI.appendReasoning(thinkPart);
+              insideThinkTag = false;
+              tagBuffer = tagBuffer.slice(closeIdx + 8).replace(/^\s+/, "");
+            } else {
+              const partialIdx = tagBuffer.lastIndexOf("<");
+              if (partialIdx !== -1 && "</think>".startsWith(tagBuffer.slice(partialIdx))) {
+                const safe = tagBuffer.slice(0, partialIdx);
+                if (safe) assistantUI.appendReasoning(safe);
+                tagBuffer = tagBuffer.slice(partialIdx);
+                break;
+              } else {
+                assistantUI.appendReasoning(tagBuffer);
+                tagBuffer = "";
+              }
+            }
+          }
+        }
+      }
+
+      try {
+        const response = await fetch(GROQ_CHAT_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + apiKey
+          },
+          body: JSON.stringify(requestBody),
+          signal: activeAbortController.signal
+        });
+
+        if (!response.ok) {
+          let errMessage = "HTTP " + response.status + " " + response.statusText;
+          try {
+            const errJson = await response.json();
+            if (errJson && errJson.error && errJson.error.message) {
+              errMessage = "Groq API error (" + response.status + "): " + errJson.error.message;
+            }
+          } catch (_) {}
+          assistantUI.setError(errMessage);
+          updateBannerStatus(errMessage, true);
+          return;
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder("utf-8");
+        let sseBuffer = "";
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          sseBuffer += decoder.decode(value, { stream: true });
+          const lines = sseBuffer.split(/\r?\n/);
+          sseBuffer = lines.pop() || "";
+
+          for (const rawLine of lines) {
+            const line = rawLine.trim();
+            if (!line || !line.startsWith("data:")) continue;
+            const payload = line.slice(5).trim();
+            if (payload === "[DONE]") continue;
+
+            try {
+              const parsed = JSON.parse(payload);
+              const choice = parsed.choices && parsed.choices[0];
+              if (choice) {
+                const delta = choice.delta || {};
+                if (delta.reasoning) {
+                  assistantUI.appendReasoning(delta.reasoning);
+                }
+                if (typeof delta.content === "string" && delta.content.length > 0) {
+                  chunkCount++;
+                  routeDeltaContent(delta.content);
+                }
+                if (choice.finish_reason) {
+                  finishReason = choice.finish_reason;
+                }
+              }
+
+              const usage = parsed.usage || (parsed.x_groq && parsed.x_groq.usage);
+              if (usage && typeof usage.completion_tokens === "number") {
+                completionTokens = usage.completion_tokens;
+              }
+            } catch (_) {
+              // Ignore malformed partial SSE line
+            }
+          }
+        }
+
+        // Flush any remaining tagBuffer
+        if (tagBuffer) {
+          if (insideThinkTag) {
+            assistantUI.appendReasoning(tagBuffer);
+          } else {
+            if (tFirstAnswerToken === null) tFirstAnswerToken = performance.now();
+            assistantUI.appendAnswer(tagBuffer);
+          }
+        }
+
+        const tEnd = performance.now();
+        const totalMs = Math.max(1, tEnd - tStart);
+        const ttftMs = tFirstAnswerToken !== null ? Math.round(tFirstAnswerToken - tStart) : Math.round(totalMs);
+        const totalSec = totalMs / 1000;
+
+        // Calculate tokens / sec using Groq's completion_tokens if present, else fallback to chunk/char estimate
+        const effectiveTokens = completionTokens !== null
+          ? completionTokens
+          : Math.max(chunkCount, Math.round(assistantUI.getAnswerLength() / 4));
+        const genSeconds = tFirstAnswerToken !== null
+          ? Math.max(0.001, (tEnd - tFirstAnswerToken) / 1000)
+          : totalSec;
+        const tps = Math.round(effectiveTokens / (completionTokens !== null ? totalSec : genSeconds));
+
+        metricTtft.textContent = String(ttftMs);
+        metricTotalSec.textContent = totalSec.toFixed(2);
+        metricTps.textContent = String(tps);
+
+        assistantUI.finish(finishReason || "stop", false);
+      } catch (err) {
+        if (err && err.name === "AbortError") {
+          assistantUI.finish("cancelled", false);
+        } else {
+          const msg = "Request failed: " + (err && err.message ? err.message : String(err));
+          assistantUI.setError(msg);
+          updateBannerStatus(msg, true);
+        }
+      } finally {
+        isStreaming = false;
+        activeAbortController = null;
+        submitBtn.disabled = false;
+        stopBtn.style.display = "none";
+      }
+    }
+
+    function handleStop() {
+      if (activeAbortController) {
+        activeAbortController.abort();
+      }
+    }
+
+    // View Code Modal
+    function generateCodeSnippet(lang) {
+      const sampleText = promptInput.value.trim() || lastSentPrompt.trim() || SAMPLE_PROMPTS.fewshot;
+      const body = buildRequestBody(sampleText);
+
+      if (lang === "js") {
+        return (
+`const response = await fetch("${GROQ_CHAT_URL}", {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    "Authorization": "Bearer " + process.env.GROQ_API_KEY
+  },
+  body: JSON.stringify(${JSON.stringify(body, null, 2).replace(/\n/g, "\n  ")})
+});
+
+const reader = response.body.getReader();
+const decoder = new TextDecoder();
+while (true) {
+  const { done, value } = await reader.read();
+  if (done) break;
+  console.log(decoder.decode(value));
+}`
+        );
+      }
+
+      if (lang === "python") {
+        const stopLine = body.stop ? `,\n    stop=${JSON.stringify(body.stop)}` : "";
+        const toolsLine = body.tools ? `,\n    tools=${JSON.stringify(body.tools)}` : "";
+        const reasonLine = body.reasoning_effort ? `,\n    reasoning_effort="${body.reasoning_effort}"` : "";
+        return (
+`from groq import Groq
+
+client = Groq()
+completion = client.chat.completions.create(
+    model="${body.model}",
+    messages=[
+        {
+            "role": "user",
+            "content": ${JSON.stringify(sampleText)}
+        }
+    ],
+    temperature=${body.temperature},
+    max_completion_tokens=${body.max_completion_tokens},
+    stream=True${stopLine}${toolsLine}${reasonLine}
+)
+
+for chunk in completion:
+    print(chunk.choices[0].delta.content or "", end="")`
+        );
+      }
+
+      return (
+`curl ${GROQ_CHAT_URL} \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer $GROQ_API_KEY" \\
+  -d '${JSON.stringify(body, null, 2)}'`
+      );
+    }
+
+    function openCodeModal() {
+      modalCodeBlock.textContent = generateCodeSnippet(currentCodeLang);
+      codeModalBackdrop.classList.add("open");
+    }
+
+    function closeCodeModal() {
+      codeModalBackdrop.classList.remove("open");
+    }
+
+    // Event Wiring
+    bindSliderAndNumber(tempSlider, tempNumber, 0, 2);
+    bindSliderAndNumber(maxTokensSlider, maxTokensNumber, 1, 32768);
+
+    modelSelect.addEventListener("change", updateModelCapabilities);
+
+    apiKeyInput.addEventListener("input", () => {
+      syncApiKeyStorage();
+      updateBannerStatus("", false);
+      clearTimeout(fetchModelsTimeout);
+      fetchModelsTimeout = setTimeout(() => {
+        fetchGroqModels(apiKeyInput.value);
+      }, 450);
+    });
+
+    rememberKeyCheckbox.addEventListener("change", syncApiKeyStorage);
+
+    clearKeyBtn.addEventListener("click", () => {
+      apiKeyInput.value = "";
+      sessionStorage.removeItem(STORAGE_KEY);
+      populateModelDropdown(DEFAULT_MODELS, true);
+      updateBannerStatus("", false);
+    });
+
+    promptInput.addEventListener("input", renderPromptAnalysis);
+
+    promptInput.addEventListener("keydown", (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+        e.preventDefault();
+        handleSubmit();
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (codeModalBackdrop.classList.contains("open")) {
+          closeCodeModal();
+        } else if (isStreaming) {
+          handleStop();
+        }
+      }
+    });
+
+    submitBtn.addEventListener("click", handleSubmit);
+    stopBtn.addEventListener("click", handleStop);
+
+    document.querySelectorAll(".sample-chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.getAttribute("data-sample");
+        if (SAMPLE_PROMPTS[key]) {
+          promptInput.value = SAMPLE_PROMPTS[key];
+          renderPromptAnalysis();
+          promptInput.focus();
+        }
+      });
+    });
+
+    viewCodeBtn.addEventListener("click", openCodeModal);
+    closeModalBtn.addEventListener("click", closeCodeModal);
+    codeModalBackdrop.addEventListener("click", (e) => {
+      if (e.target === codeModalBackdrop) closeCodeModal();
+    });
+
+    document.querySelectorAll(".modal-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".modal-tab").forEach((t) => t.classList.remove("active"));
+        tab.classList.add("active");
+        currentCodeLang = tab.getAttribute("data-code-lang") || "js";
+        modalCodeBlock.textContent = generateCodeSnippet(currentCodeLang);
+      });
+    });
+
+    copyCodeBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(modalCodeBlock.textContent);
+        copyCodeBtn.textContent = "Copied!";
+        setTimeout(() => {
+          copyCodeBtn.textContent = "Copy code";
+        }, 1400);
+      } catch (_) {}
+    });
+
+    // Init
+    populateModelDropdown(DEFAULT_MODELS, false);
+    const savedKey = sessionStorage.getItem(STORAGE_KEY);
+    if (savedKey) {
+      apiKeyInput.value = savedKey;
+      fetchGroqModels(savedKey);
+    }
+    updateBannerStatus("", false);
+    renderPromptAnalysis();
+  </script>
+</body>
+</html>
